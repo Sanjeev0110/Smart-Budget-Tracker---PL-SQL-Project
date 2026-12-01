@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Budget Tracker Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f27;--mut:#6b7280;--bd:#e5e7eb;--c1:#2563eb;--c2:#ef4444;--c3:#10b981;--c4:#f59e0b;--c5:#8b5cf6;--c6:#06b6d4;--c7:#ec4899;--c8:#84cc16;--c9:#64748b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#181c25;--tx:#e8eaf0;--mut:#9aa3b2;--bd:#262b37;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1218;--card:#181c25;--tx:#e8eaf0;--mut:#9aa3b2;--bd:#262b37;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1150px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--mut);font-size:13px;margin-top:2px}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+select{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px}
+.kpi .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:26px;font-weight:650;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 10px;font-weight:600}
+.ch{position:relative;height:260px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.row:last-child{border:0}
+.bad{color:var(--c2);font-weight:600}.ok{color:var(--c3);font-weight:600}
+.note{color:var(--mut);font-size:12px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Smart Budget Tracker</h1><div class="sub">Dec 2025 – Nov 2026 · sample data · amounts in ₹</div></div>
+  <div class="filters"><select id="fm"></select><select id="fc"></select></div>
+</header>
+<div class="kpis">
+  <div class="card kpi"><div class="l">Total income</div><div class="v" id="k1"></div></div>
+  <div class="card kpi"><div class="l">Total expense</div><div class="v" id="k2"></div></div>
+  <div class="card kpi"><div class="l">Savings rate</div><div class="v" id="k3"></div></div>
+  <div class="card kpi"><div class="l">Budget utilisation</div><div class="v" id="k4"></div></div>
+</div>
+<div class="grid">
+  <div class="card"><h2>Monthly income vs expense</h2><div class="ch"><canvas id="c1"></canvas></div></div>
+  <div class="card"><h2>Spend by category</h2><div class="ch"><canvas id="c2"></canvas></div></div>
+  <div class="card"><h2>Budget vs actual (per month avg)</h2><div class="ch"><canvas id="c3"></canvas></div></div>
+  <div class="card"><h2>Spend by weekday</h2><div class="ch"><canvas id="c4"></canvas></div></div>
+</div>
+<div class="card"><h2>Budget variance alerts</h2><div id="al"></div></div>
+<p class="note">Sample data is generated in the page. To use your own, export your PL/SQL results (transaction date, category, type, amount, plus monthly budgets) and replace the <code>tx</code> and <code>cats</code> arrays in the script.</p>
+</div>
+<script>
+const MN=["Dec","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov"];
+const cats=[["Rent",22000,1],["Groceries",8000,14],["Food Delivery",4000,9],["Transport",3500,12],["Utilities",3000,2],["Shopping",6000,5],["Entertainment",2500,4],["Health",2000,2],["Travel",5000,2]];
+let s=42;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+const tx=[];
+for(let m=0;m<12;m++){
+  const y=m===0?2025:2026,mo=m===0?11:m-1;
+  tx.push({m,d:new Date(y,mo,1).getDay(),c:"Income",t:"i",a:85000});
+  if(r()>.6)tx.push({m,d:Math.floor(r()*7),c:"Income",t:"i",a:Math.round(5000+r()*9000)});
+  cats.forEach(([c,b,n],i)=>{
+    const avg=b/n;
+    const boost=(c==="Food Delivery"&&m%3===0)?1.5:(c==="Shopping"&&(m===10||m===4))?1.9:(c==="Travel"&&(m===5||m===6))?2.2:1;
+    for(let k=0;k<n;k++){
+      const w=(c==="Food Delivery"||c==="Entertainment")&&r()>.4?(r()>.5?5:6):Math.floor(r()*7);
+      tx.push({m,d:w,c,t:"e",a:c==="Rent"?b:Math.round(avg*(.5+r())*boost*(.85+.1*r()))});
+    }
+  });
+}
+const fm=document.getElementById("fm"),fc=document.getElementById("fc");
+fm.innerHTML='<option value="all">All months</option>'+MN.map((n,i)=>`<option value="${i}">${n} ${i===0?2025:2026}</option>`).join("");
+fc.innerHTML='<option value="all">All categories</option>'+cats.map(c=>`<option>${c[0]}</option>`).join("");
+const fmt=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pal=()=>[1,2,3,4,5,6,7,8,9].map(i=>css("--c"+i));
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+let ch={};
+function draw(id,cfg){if(ch[id])ch[id].destroy();ch[id]=new Chart(document.getElementById(id),cfg)}
+function render(){
+  const M=fm.value,C=fc.value,tx_=tx;
+  const inM=t=>M==="all"||t.m==+M, inC=t=>C==="all"||t.c===C;
+  const nM=M==="all"?12:1;
+  const inc=tx_.filter(t=>t.t==="i"&&inM(t)).reduce((a,t)=>a+t.a,0);
+  const exp=tx_.filter(t=>t.t==="e"&&inM(t)&&inC(t)).reduce((a,t)=>a+t.a,0);
+  const bud=cats.filter(c=>C==="all"||c[0]===C).reduce((a,c)=>a+c[1],0)*nM;
+  document.getElementById("k1").textContent=fmt(inc);
+  document.getElementById("k2").textContent=fmt(exp);
+  document.getElementById("k3").textContent=C==="all"?(((inc-exp)/inc)*100).toFixed(1)+"%":"–";
+  const u=exp/bud*100;const k4=document.getElementById("k4");
+  k4.textContent=u.toFixed(0)+"%";k4.className="v "+(u>100?"bad":"ok");
+  Chart.defaults.color=css("--mut");Chart.defaults.borderColor=css("--bd");
+  const P=pal(),base={responsive:true,maintainAspectRatio:false};
+  const mi=MN.map((_,m)=>tx_.filter(t=>t.t==="i"&&t.m===m).reduce((a,t)=>a+t.a,0));
+  const me=MN.map((_,m)=>tx_.filter(t=>t.t==="e"&&t.m===m&&inC(t)).reduce((a,t)=>a+t.a,0));
+  draw("c1",{type:"line",data:{labels:MN,datasets:[{label:"Income",data:mi,borderColor:P[2],backgroundColor:P[2],tension:.3},{label:"Expense",data:me,borderColor:P[1],backgroundColor:P[1],tension:.3}]},options:base});
+  const act=cats.map(c=>tx_.filter(t=>t.c===c[0]&&inM(t)).reduce((a,t)=>a+t.a,0));
+  draw("c2",{type:"doughnut",data:{labels:cats.map(c=>c[0]),datasets:[{data:act,backgroundColor:P,borderWidth:0}]},options:{...base,plugins:{legend:{position:"right"}}}});
+  draw("c3",{type:"bar",data:{labels:cats.map(c=>c[0]),datasets:[{label:"Budget",data:cats.map(c=>c[1]),backgroundColor:P[8]},{label:"Actual",data:act.map(a=>a/nM),backgroundColor:P[0]}]},options:{...base,scales:{x:{ticks:{maxRotation:60}}}}});
+  const wd=WD.map((_,d)=>tx_.filter(t=>t.t==="e"&&t.d===d&&inM(t)&&inC(t)).reduce((a,t)=>a+t.a,0));
+  draw("c4",{type:"bar",data:{labels:WD,datasets:[{label:"Spend",data:wd,backgroundColor:P[4]}]},options:{...base,plugins:{legend:{display:false}}}});
+  const rows=cats.map((c,i)=>{const b=c[1]*nM,v=(act[i]-b)/b*100;return{n:c[0],a:act[i],b,v}}).sort((a,b)=>b.v-a.v);
+  document.getElementById("al").innerHTML=rows.map(x=>`<div class="row"><span>${x.n}</span><span>${fmt(x.a)} of ${fmt(x.b)}</span><span class="${x.v>0?"bad":"ok"}">${x.v>0?"+":""}${x.v.toFixed(0)}% ${x.v>0?"over":"under"}</span></div>`).join("");
+}
+fm.onchange=fc.onchange=render;
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",render);
+render();
+</script>
+</body>
+</html>
